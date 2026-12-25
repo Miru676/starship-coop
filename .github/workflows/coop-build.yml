@@ -130,6 +130,14 @@ jobs:
         run: python3 tools/coop/update_center_test.py --config Release
       - name: Session tests under AddressSanitizer and UBSan
         run: python3 tools/coop/session_test.py --config Release --asan
+      # Fork only: keep the scenario logs (and any sanitizer report) when a test fails.
+      - name: Upload the test logs if a test failed
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: coop-test-logs-${{ runner.os }}
+          path: local/test-session
+          if-no-files-found: ignore
       # Upload only what passed the tests of this build; the name holds the id the game shows (#26).
       - name: Package
         id: package
