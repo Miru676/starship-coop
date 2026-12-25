@@ -117,6 +117,9 @@ jobs:
           name: coop-build-log-${{ runner.os }}
           path: build-cmake/coop-build.log
           if-no-files-found: ignore
+      - name: List every remaining compile error if the build failed
+        if: failure()
+        run: cmake --build build-cmake --parallel -- -k 0 2>&1 | grep -E "error:|FAILED:" | head -80 || true
       - name: Transport tests
         run: python3 tools/coop/net_test.py --config Release
       - name: Transport tests under AddressSanitizer and UBSan
