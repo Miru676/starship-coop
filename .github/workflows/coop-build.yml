@@ -86,6 +86,9 @@ jobs:
     env:
       CMAKE_C_COMPILER_LAUNCHER: ccache
       CMAKE_CXX_COMPILER_LAUNCHER: ccache
+      # Fork only: src/port/coop/game/radio_box.c in the tagged code uses NULL without <stddef.h> (MSVC finds it
+      # through other headers); the fork build gives gcc the standard header without changing the tag.
+      CFLAGS: -include stddef.h
     steps:
       # Fork only: the Co-op libultraship commits live in the fork's mirror, not in Kenix3/libultraship.
       - name: Point libultraship at the fork mirror
@@ -93,6 +96,8 @@ jobs:
         run: git config --global 'url.https://github.com/Miru676/libultraship.git.insteadOf' 'https://github.com/Kenix3/libultraship.git'
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
+          # Fork only: a release build checks out the tag's commit, not the fork's coop head.
+          ref: ${{ inputs.release_tag || '' }}
           submodules: recursive
       - name: Install dependencies
         run: |
@@ -146,6 +151,8 @@ jobs:
         run: git config --global 'url.https://github.com/Miru676/libultraship.git.insteadOf' 'https://github.com/Kenix3/libultraship.git'
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
+          # Fork only: a release build checks out the tag's commit, not the fork's coop head.
+          ref: ${{ inputs.release_tag || '' }}
           submodules: recursive
       - name: Build
         run: python tools/coop/build.py --config Release --no-check --quiet ${{ inputs.release_tag && format('--release-tag {0}', inputs.release_tag) || '' }}
