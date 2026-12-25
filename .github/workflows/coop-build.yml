@@ -105,6 +105,13 @@ jobs:
           key: coop-linux
       - name: Build
         run: python3 tools/coop/build.py --config Release --no-check --quiet ${{ inputs.release_tag && format('--release-tag {0}', inputs.release_tag) || '' }}
+      - name: Upload the build log if the build failed
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: coop-build-log-${{ runner.os }}
+          path: build-cmake/coop-build.log
+          if-no-files-found: ignore
       - name: Transport tests
         run: python3 tools/coop/net_test.py --config Release
       - name: Transport tests under AddressSanitizer and UBSan
@@ -142,6 +149,13 @@ jobs:
           submodules: recursive
       - name: Build
         run: python tools/coop/build.py --config Release --no-check --quiet ${{ inputs.release_tag && format('--release-tag {0}', inputs.release_tag) || '' }}
+      - name: Upload the build log if the build failed
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: coop-build-log-${{ runner.os }}
+          path: build/x64/coop-build.log
+          if-no-files-found: ignore
       - name: Transport tests
         run: python tools/coop/net_test.py --config Release
       - name: Session tests
