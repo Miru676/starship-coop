@@ -47,7 +47,8 @@ jobs:
         id: check
         env:
           TAG: ${{ inputs.tag || github.ref_name }}
-        run: python3 tools/coop/release_check.py --tag "$TAG" --branch origin/coop --expect-sha "$GITHUB_SHA"
+        # Fork only: the workflow is started from `coop` with the tag as an input, so GITHUB_SHA is `coop`, not the tag.
+        run: python3 tools/coop/release_check.py --tag "$TAG" --branch origin/coop --expect-sha "$(git rev-parse "$TAG^{commit}")"
 
   build:
     name: Build

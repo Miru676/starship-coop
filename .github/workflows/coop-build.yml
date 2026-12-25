@@ -87,6 +87,10 @@ jobs:
       CMAKE_C_COMPILER_LAUNCHER: ccache
       CMAKE_CXX_COMPILER_LAUNCHER: ccache
     steps:
+      # Fork only: the Co-op libultraship commits live in the fork's mirror, not in Kenix3/libultraship.
+      - name: Point libultraship at the fork mirror
+        shell: bash
+        run: git config --global 'url.https://github.com/Miru676/libultraship.git.insteadOf' 'https://github.com/Kenix3/libultraship.git'
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           submodules: recursive
@@ -129,6 +133,10 @@ jobs:
     name: Co-op build (Windows)
     runs-on: windows-2022
     steps:
+      # Fork only: the Co-op libultraship commits live in the fork's mirror, not in Kenix3/libultraship.
+      - name: Point libultraship at the fork mirror
+        shell: bash
+        run: git config --global 'url.https://github.com/Miru676/libultraship.git.insteadOf' 'https://github.com/Kenix3/libultraship.git'
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           submodules: recursive
