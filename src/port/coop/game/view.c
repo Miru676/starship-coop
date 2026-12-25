@@ -720,23 +720,19 @@ static void CoopView_TagGroupBox(s32 i, f32* box) {
 // Whether player tag box g, moved by dx and dy, clears every nearer tag and the HUD (and radar).
 static s32 CoopView_TagPlaceFits(const f32* g, f32 dx, f32 dy, const f32 placed[][4], s32 placedCount) {
     f32 b[4];
-    s32 p;
-    s32 h;
+    s32 i;
 
-    for (h = 0; h < 4; h++) {
-        b[h] = g[h];
-    }
-    b[0] += dx;
-    b[2] += dx;
-    b[1] += dy;
-    b[3] += dy;
-    for (p = 0; p < placedCount; p++) {
-        if (CoopView_BoxOverlap(b, placed[p])) {
+    b[0] = g[0] + dx;
+    b[1] = g[1] + dy;
+    b[2] = g[2] + dx;
+    b[3] = g[3] + dy;
+    for (i = 0; i < placedCount; i++) {
+        if (CoopView_BoxOverlap(b, placed[i])) {
             return 0;
         }
     }
-    for (h = 0; h < (s32) ARRAY_COUNT(sTagHudRects); h++) {
-        if (CoopView_BoxOverlap(b, sTagHudRects[h])) {
+    for (i = 0; i < (s32) ARRAY_COUNT(sTagHudRects); i++) {
+        if (CoopView_BoxOverlap(b, sTagHudRects[i])) {
             return 0;
         }
     }
@@ -746,7 +742,8 @@ static s32 CoopView_TagPlaceFits(const f32* g, f32 dx, f32 dy, const f32 placed[
 // Where this frame's tags go: the nearest ship first, each tag moved horizontally inside the screen and then vertically
 // to the nearest free place that clears every nearer tag and the HUD, inside the safe band. Upward is preferred, as in
 // #332, but a tag under the top HUD or over the radar moves down when it must. A tag with no free place above or below
-// at its own x also tries the free places beside the nearer tags and the HUD, so that it never covers another tag.
+// at its own x tries, in turn, the columns beside the nearer tags and the HUD rects: the first column with a free place
+// sets its x.
 static void CoopView_PlaceTags(void) {
     static const f32 screen[4] = { 0.0f, 0.0f, SCREEN_WIDTH, SCREEN_HEIGHT };
     s32 order[COOP_PLAYERS_MAX];
@@ -779,13 +776,11 @@ static void CoopView_PlaceTags(void) {
     }
     for (n = 0; n < count; n++) {
         f32 g[4];
-        f32 xs[1 + 2 * (COOP_PLAYERS_MAX + ARRAY_COUNT(sTagHudRects))];
-        f32 ys[3 + 2 * (COOP_PLAYERS_MAX + ARRAY_COUNT(sTagHudRects))];
+        f32 xs[1 + 2 * (COOP_PLAYERS_MAX + ARRAY_COUNT(sTagHudRects))]; // own x first, then beside the others
+        f32 ys[3 + 2 * (COOP_PLAYERS_MAX + ARRAY_COUNT(sTagHudRects))]; // no move, band ends, then above or below
         f32 baseDx;
         f32 bestDx = 0.0f;
         f32 bestDy = 0.0f;
-        f32 bestMove;
-        f32 move;
         f32 minDx;
         f32 maxDx;
         f32 minDy;
@@ -795,7 +790,6 @@ static void CoopView_PlaceTags(void) {
         s32 xCount = 0;
         s32 yCount = 0;
         s32 bestFound = false;
-        s32 valid;
 
         i = order[n];
         for (p = 0; p < 4; p++) {
@@ -803,29 +797,25 @@ static void CoopView_PlaceTags(void) {
         }
         minDx = TAG_MARGIN - g[0];
         maxDx = SCREEN_WIDTH - TAG_MARGIN - g[2];
-        baseDx = 0.0f;
-        if (g[0] < TAG_MARGIN) {
-            baseDx = minDx;
-        } else if (g[2] > SCREEN_WIDTH - TAG_MARGIN) {
-            baseDx = maxDx;
-        }
         if (minDx > maxDx) {
             maxDx = minDx; // wider than the margins allow: keep its left edge at TAG_MARGIN
-            baseDx = minDx;
         }
+        baseDx = CLAMP(0.0f, minDx, maxDx);
         minDy = TAG_TOP - g[1];
         maxDy = TAG_BOTTOM - g[3];
         if (minDy > maxDy) {
             maxDy = minDy; // taller than the safe band: keep its top at TAG_TOP
         }
         xs[xCount++] = baseDx;
-        for (p = 0; p < placedCount; p++) {
-            xs[xCount++] = placed[p][0] - TAG_GAP - g[2]; // left of the nearer tag
-            xs[xCount++] = placed[p][2] + TAG_GAP - g[0]; // right of it
-        }
-        for (h = 0; h < (s32) ARRAY_COUNT(sTagHudRects); h++) {
-            xs[xCount++] = sTagHudRects[h][0] - TAG_GAP - g[2];
-            xs[xCount++] = sTagHudRects[h][2] + TAG_GAP - g[0];
+        if (minDx < maxDx) {
+            for (p = 0; p < placedCount; p++) {
+                xs[xCount++] = placed[p][0] - TAG_GAP - g[2]; // left of the nearer tag
+                xs[xCount++] = placed[p][2] + TAG_GAP - g[0]; // right of it
+            }
+            for (h = 0; h < (s32) ARRAY_COUNT(sTagHudRects); h++) {
+                xs[xCount++] = sTagHudRects[h][0] - TAG_GAP - g[2]; // left of the HUD rect
+                xs[xCount++] = sTagHudRects[h][2] + TAG_GAP - g[0]; // right of it
+            }
         }
         ys[yCount++] = 0.0f;
         ys[yCount++] = minDy;
@@ -835,41 +825,38 @@ static void CoopView_PlaceTags(void) {
             ys[yCount++] = placed[p][3] + TAG_GAP - g[1]; // below it
         }
         for (h = 0; h < (s32) ARRAY_COUNT(sTagHudRects); h++) {
-            if ((g[0] + baseDx < sTagHudRects[h][2]) && (g[2] + baseDx > sTagHudRects[h][0])) {
-                ys[yCount++] = sTagHudRects[h][1] - TAG_GAP - g[3];
-                ys[yCount++] = sTagHudRects[h][3] + TAG_GAP - g[1];
-            }
+            ys[yCount++] = sTagHudRects[h][1] - TAG_GAP - g[3]; // above the HUD rect
+            ys[yCount++] = sTagHudRects[h][3] + TAG_GAP - g[1]; // below it
         }
         for (q = 0; q < xCount; q++) {
             dx = xs[q];
             if (q > 0) {
-                if (bestFound) {
-                    break; // a place at the tag's own x was found: keep it there
-                }
                 if ((dx < minDx - 0.001f) || (dx > maxDx + 0.001f)) {
                     continue;
                 }
                 dx = CLAMP(dx, minDx, maxDx);
             }
+            bestDy = 0.0f;
+            bestFound = false;
             for (p = 0; p < yCount; p++) {
                 dy = ys[p];
                 if ((dy < minDy - 0.001f) || (dy > maxDy + 0.001f)) {
                     continue;
                 }
                 dy = CLAMP(dy, minDy, maxDy);
-                valid = CoopView_TagPlaceFits(g, dx, dy, placed, placedCount);
-                if (!valid) {
+                if (!CoopView_TagPlaceFits(g, dx, dy, placed, placedCount)) {
                     continue;
                 }
                 // Prefer no move or an upward move, as #332 lifts names, then the smallest move.
-                move = fabsf(dx - baseDx) + fabsf(dy);
-                bestMove = bestFound ? (fabsf(bestDx - baseDx) + fabsf(bestDy)) : 0.0f;
                 if (!bestFound || (((dy <= 0.0f) && (bestDy > 0.0f)) ||
-                                   (((dy <= 0.0f) == (bestDy <= 0.0f)) && (move < bestMove - 0.0001f)))) {
-                    bestDx = dx;
+                                   (((dy <= 0.0f) == (bestDy <= 0.0f)) && (fabsf(dy) < fabsf(bestDy) - 0.0001f)))) {
                     bestDy = dy;
                     bestFound = true;
                 }
+            }
+            if (bestFound) {
+                bestDx = dx;
+                break; // the first column with a free place sets the tag's x
             }
         }
         if (!bestFound) {
