@@ -86,18 +86,9 @@ jobs:
     env:
       CMAKE_C_COMPILER_LAUNCHER: ccache
       CMAKE_CXX_COMPILER_LAUNCHER: ccache
-      # Fork only: src/port/coop/game/radio_box.c in the tagged code uses NULL without <stddef.h> (MSVC finds it
-      # through other headers); the fork build gives gcc the standard header without changing the tag.
-      CFLAGS: -include stddef.h
     steps:
-      # Fork only: the Co-op libultraship commits live in the fork's mirror, not in Kenix3/libultraship.
-      - name: Point libultraship at the fork mirror
-        shell: bash
-        run: git config --global 'url.https://github.com/Miru676/libultraship.git.insteadOf' 'https://github.com/Kenix3/libultraship.git'
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
-          # Fork only: a release build checks out the tag's commit, not the fork's coop head.
-          ref: ${{ inputs.release_tag || '' }}
           submodules: recursive
       - name: Install dependencies
         run: |
@@ -110,16 +101,6 @@ jobs:
           key: coop-linux
       - name: Build
         run: python3 tools/coop/build.py --config Release --no-check --quiet ${{ inputs.release_tag && format('--release-tag {0}', inputs.release_tag) || '' }}
-      - name: Upload the build log if the build failed
-        if: failure()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: coop-build-log-${{ runner.os }}
-          path: build-cmake/coop-build.log
-          if-no-files-found: ignore
-      - name: List every remaining compile error if the build failed
-        if: failure()
-        run: cmake --build build-cmake --parallel -- -k 0 2>&1 | grep -E "error:|FAILED:" | head -80 || true
       - name: Transport tests
         run: python3 tools/coop/net_test.py --config Release
       - name: Transport tests under AddressSanitizer and UBSan
@@ -130,14 +111,6 @@ jobs:
         run: python3 tools/coop/update_center_test.py --config Release
       - name: Session tests under AddressSanitizer and UBSan
         run: python3 tools/coop/session_test.py --config Release --asan
-      # Fork only: keep the scenario logs (and any sanitizer report) when a test fails.
-      - name: Upload the test logs if a test failed
-        if: failure()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: coop-test-logs-${{ runner.os }}
-          path: local/test-session
-          if-no-files-found: ignore
       # Upload only what passed the tests of this build; the name holds the id the game shows (#26).
       - name: Package
         id: package
@@ -156,24 +129,11 @@ jobs:
     name: Co-op build (Windows)
     runs-on: windows-2022
     steps:
-      # Fork only: the Co-op libultraship commits live in the fork's mirror, not in Kenix3/libultraship.
-      - name: Point libultraship at the fork mirror
-        shell: bash
-        run: git config --global 'url.https://github.com/Miru676/libultraship.git.insteadOf' 'https://github.com/Kenix3/libultraship.git'
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
-          # Fork only: a release build checks out the tag's commit, not the fork's coop head.
-          ref: ${{ inputs.release_tag || '' }}
           submodules: recursive
       - name: Build
         run: python tools/coop/build.py --config Release --no-check --quiet ${{ inputs.release_tag && format('--release-tag {0}', inputs.release_tag) || '' }}
-      - name: Upload the build log if the build failed
-        if: failure()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: coop-build-log-${{ runner.os }}
-          path: build/x64/coop-build.log
-          if-no-files-found: ignore
       - name: Transport tests
         run: python tools/coop/net_test.py --config Release
       - name: Session tests
